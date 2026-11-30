@@ -1,0 +1,183 @@
+<TaskerData sr="" dvi="1" tv="6.8.0-beta">
+	<Profile sr="prof9001" ve="2">
+		<cdate>1796035800000</cdate>
+		<clp>true</clp>
+		<edate>1796035800000</edate>
+		<flags>8</flags>
+		<id>9001</id>
+		<limit>true</limit>
+		<mid0>9101</mid0>
+		<mid1>9103</mid1>
+		<nme>CallRec - Phone Call</nme>
+		<State sr="con0" ve="2">
+			<code>40</code>
+			<Int sr="arg0" val="2"/>
+			<Str sr="arg1" ve="3"/>
+		</State>
+	</Profile>
+	<Profile sr="prof9002" ve="2">
+		<cdate>1796035800000</cdate>
+		<clp>true</clp>
+		<edate>1796035800000</edate>
+		<flags>8</flags>
+		<id>9002</id>
+		<limit>true</limit>
+		<mid0>9102</mid0>
+		<nme>CallRec - VoIP Call</nme>
+		<Event sr="con0" ve="2">
+			<code>461</code>
+			<pri>0</pri>
+			<App sr="arg0">
+				<appClass>com.whatsapp.Main,
+com.whatsapp.Main,
+com.facebook.orca.auth.StartScreenActivity,
+org.telegram.ui.LaunchActivity,
+org.telegram.ui.LaunchActivity,
+org.telegram.ui.LaunchActivity</appClass>
+				<appPkg>com.whatsapp,
+com.whatsapp.w4b,
+com.facebook.orca,
+org.telegram.messenger,
+org.telegram.messenger.web,
+org.telegram.messenger.beta</appPkg>
+				<label>WhatsApp,
+WA Business,
+Messenger,
+Telegram,
+Telegram Web,
+Telegram Beta</label>
+			</App>
+			<Str sr="arg1" ve="3"/>
+			<Str sr="arg2" ve="3"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Str sr="arg6" ve="3"/>
+			<Int sr="arg7" val="0"/>
+		</Event>
+	</Profile>
+	<Project sr="proj0" ve="2">
+		<cdate>1796035800000</cdate>
+		<name>CallRec</name>
+		<pids>9001,9002</pids>
+		<psort>EnabledAlpha</psort>
+		<tids>9101,9102,9103</tids>
+	</Project>
+	<Task sr="task9101">
+		<cdate>1796035800000</cdate>
+		<edate>1796035800000</edate>
+		<id>9101</id>
+		<nme>CallRec - Start Phone</nme>
+		<pri>100</pri>
+		<Action sr="act0" ve="7">
+			<code>123</code>
+			<se>false</se>
+			<Str sr="arg0" ve="3">mkdir -p /sdcard/Recordings/CallRec/PhoneCalls /sdcard/Tasker/CallRec/engine
+if [ -f /sdcard/Tasker/CallRec/engine/callrec.pid ]; then
+  OLDPID=$(cat /sdcard/Tasker/CallRec/engine/callrec.pid 2&gt;/dev/null)
+  if [ -n "$OLDPID" ] &amp;&amp; kill -0 "$OLDPID" 2&gt;/dev/null; then
+    exit 0
+  fi
+fi
+CNAME_VAL="%CNAME"
+CNUM_VAL="%CNUM"
+case "$CNAME_VAL" in \%*|"" ) CNAME_VAL="";; esac
+case "$CNUM_VAL" in \%*|"" ) CNUM_VAL="";; esac
+WHO=$(printf '%s_%s' "$CNAME_VAL" "$CNUM_VAL" | tr -cd 'A-Za-z0-9_+-' | sed 's/^_*//;s/_*$//' | cut -c1-40)
+[ -z "$WHO" ] &amp;&amp; WHO="Unknown"
+TS=$(date +%Y%m%d_%H%M%S)
+OUT="/sdcard/Recordings/CallRec/PhoneCalls/Call_${TS}_${WHO}.m4a"
+rm -f /sdcard/Tasker/CallRec/engine/callrec.stop
+CLASSPATH=/sdcard/Tasker/CallRec/engine/callrec-engine.jar nohup app_process /sdcard/Tasker/CallRec/engine com.sohan.callrec.Main --mode voice_call --drop-silent --confirm-end --out "$OUT" --pidfile /sdcard/Tasker/CallRec/engine/callrec.pid --stopfile /sdcard/Tasker/CallRec/engine/callrec.stop &gt;/sdcard/Tasker/CallRec/engine/callrec.log 2&gt;&amp;1 &lt;/dev/null &amp;</Str>
+			<Int sr="arg1" val="10"/>
+			<Int sr="arg2" val="1"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Int sr="arg6" val="1"/>
+			<Int sr="arg7" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task9102">
+		<cdate>1796035800000</cdate>
+		<edate>1796035800000</edate>
+		<id>9102</id>
+		<nme>CallRec - Start VoIP</nme>
+		<pri>100</pri>
+		<Action sr="act0" ve="7">
+			<code>123</code>
+			<se>false</se>
+			<Str sr="arg0" ve="3">mkdir -p /sdcard/Tasker/CallRec/engine
+if [ -f /sdcard/Tasker/CallRec/engine/callrec.pid ]; then
+  OLDPID=$(cat /sdcard/Tasker/CallRec/engine/callrec.pid 2&gt;/dev/null)
+  if [ -n "$OLDPID" ] &amp;&amp; kill -0 "$OLDPID" 2&gt;/dev/null; then
+    exit 0
+  fi
+fi
+PKG="%evtprm1"
+TITLE="%evtprm2"
+TEXT="%evtprm3"
+IN_CALL_MODE=$(dumpsys audio | grep -m1 -E "mMode=(2|3)|AudioModeInfo\[mMode=(2|3)")
+IS_CALL_TEXT=$(printf '%s %s' "$TITLE" "$TEXT" | grep -iE "call|calling|ringing|ongoing|video")
+if [ -z "$IN_CALL_MODE" ] &amp;&amp; [ -z "$IS_CALL_TEXT" ]; then
+  exit 0
+fi
+case "$PKG" in
+  com.whatsapp) APP_FOLDER="WhatsApp" ;;
+  com.whatsapp.w4b) APP_FOLDER="WhatsAppBusiness" ;;
+  com.facebook.orca) APP_FOLDER="Messenger" ;;
+  org.telegram.messenger*) APP_FOLDER="Telegram" ;;
+  *)
+    APP_FOLDER=$(printf '%s' "$PKG" | awk -F. '{print $NF}' | tr -cd 'A-Za-z0-9')
+    [ -z "$APP_FOLDER" ] &amp;&amp; APP_FOLDER="OtherVoIP"
+    ;;
+esac
+mkdir -p "/sdcard/Recordings/CallRec/${APP_FOLDER}"
+WHO=$(printf '%s' "$TITLE" | tr -cd 'A-Za-z0-9_+-' | cut -c1-30)
+[ -z "$WHO" ] &amp;&amp; WHO="Unknown"
+TS=$(date +%Y%m%d_%H%M%S)
+OUT="/sdcard/Recordings/CallRec/${APP_FOLDER}/${APP_FOLDER}_${TS}_${WHO}.m4a"
+rm -f /sdcard/Tasker/CallRec/engine/callrec.stop
+CLASSPATH=/sdcard/Tasker/CallRec/engine/callrec-engine.jar nohup app_process /sdcard/Tasker/CallRec/engine com.sohan.callrec.Main --mode voip --pkg com.whatsapp,com.whatsapp.w4b,com.facebook.orca,org.telegram.messenger,org.telegram.messenger.web,org.telegram.messenger.beta --wait-pickup 45 --auto-stop --out "$OUT" --pidfile /sdcard/Tasker/CallRec/engine/callrec.pid --stopfile /sdcard/Tasker/CallRec/engine/callrec.stop &gt;/sdcard/Tasker/CallRec/engine/callrec.log 2&gt;&amp;1 &lt;/dev/null &amp;</Str>
+			<Int sr="arg1" val="10"/>
+			<Int sr="arg2" val="1"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Int sr="arg6" val="1"/>
+			<Int sr="arg7" val="0"/>
+		</Action>
+	</Task>
+	<Task sr="task9103">
+		<cdate>1796035800000</cdate>
+		<edate>1796035800000</edate>
+		<id>9103</id>
+		<nme>CallRec - Stop</nme>
+		<pri>100</pri>
+		<Action sr="act0" ve="7">
+			<code>123</code>
+			<se>false</se>
+			<Str sr="arg0" ve="3">touch /sdcard/Tasker/CallRec/engine/callrec.stop
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  [ ! -f /sdcard/Tasker/CallRec/engine/callrec.pid ] &amp;&amp; break
+  sleep 0.2
+done
+if [ -f /sdcard/Tasker/CallRec/engine/callrec.pid ]; then
+  IN_CALL_MODE=$(dumpsys audio | grep -m1 -E "mMode=(2|3|4|5|6)|AudioModeInfo\[mMode=(2|3|4|5|6)")
+  if [ -n "$IN_CALL_MODE" ]; then
+    exit 0
+  fi
+  PID=$(cat /sdcard/Tasker/CallRec/engine/callrec.pid 2&gt;/dev/null)
+  [ -n "$PID" ] &amp;&amp; kill -9 "$PID" 2&gt;/dev/null
+  rm -f /sdcard/Tasker/CallRec/engine/callrec.pid /sdcard/Tasker/CallRec/engine/callrec.stop
+fi</Str>
+			<Int sr="arg1" val="10"/>
+			<Int sr="arg2" val="1"/>
+			<Str sr="arg3" ve="3"/>
+			<Str sr="arg4" ve="3"/>
+			<Str sr="arg5" ve="3"/>
+			<Int sr="arg6" val="1"/>
+			<Int sr="arg7" val="0"/>
+		</Action>
+	</Task>
+</TaskerData>

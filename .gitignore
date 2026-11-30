@@ -1,0 +1,10 @@
+build/
+*.class
+*.log
+*.pid
+*.stop
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
