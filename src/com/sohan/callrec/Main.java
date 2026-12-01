@@ -27,11 +27,14 @@ public final class Main {
         String outPath = null;
         String pidFile = null;
         String stopFile = "/sdcard/Tasker/CallRec/engine/callrec.stop";
+        String lockDir = null;
+        String formatArg = "m4a";
         Set<String> packages = new LinkedHashSet<>();
         int waitPickupSec = 0;
         boolean autoStop = false;
         boolean dropSilent = false;
         boolean confirmEnd = false;
+        boolean managedOnly = false;
 
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -41,11 +44,17 @@ public final class Main {
                 case "--out":
                     if (i + 1 < args.length) outPath = args[++i];
                     break;
+                case "--format":
+                    if (i + 1 < args.length) formatArg = args[++i];
+                    break;
                 case "--pidfile":
                     if (i + 1 < args.length) pidFile = args[++i];
                     break;
                 case "--stopfile":
                     if (i + 1 < args.length) stopFile = args[++i];
+                    break;
+                case "--lockdir":
+                    if (i + 1 < args.length) lockDir = args[++i];
                     break;
                 case "--pkg":
                     if (i + 1 < args.length) {
@@ -66,6 +75,9 @@ public final class Main {
                     break;
                 case "--confirm-end":
                     confirmEnd = true;
+                    break;
+                case "--managed-only":
+                    managedOnly = true;
                     break;
                 case "--help":
                     printUsage();
@@ -97,6 +109,7 @@ public final class Main {
 
         final String finalPidFile = pidFile;
         final String finalStopFile = stopFile;
+        final String finalLockDir = lockDir;
         final boolean finalConfirmEnd = confirmEnd;
         final AtomicBoolean stopping = new AtomicBoolean(false);
         final PhoneCapture[] phoneRef = new PhoneCapture[1];
@@ -156,17 +169,25 @@ public final class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             triggerStop.run();
             if (encRef[0] != null) encRef[0].close();
-            if (finalPidFile != null) deleteFile(finalPidFile);
-            deleteFile(finalStopFile);
+            cleanupRunFiles(finalPidFile, finalStopFile, finalLockDir);
         }, "callrec-shutdown"));
 
         try {
+            if ("voice_call".equals(mode) && managedOnly) {
+                Boolean managed = FakeContext.isInManagedCall(tm);
+                if (Boolean.FALSE.equals(managed)) {
+                    System.out.println("[Main] Telecom reports self-managed/non-cellular call (isInManagedCall=false); skipping voice_call");
+                    cleanupRunFiles(finalPidFile, finalStopFile, finalLockDir);
+                    System.exit(0);
+                    return;
+                }
+            }
+
             if ("voip".equals(mode) && waitPickupSec > 0) {
                 boolean ready = waitForVoipPickup(am, packages, waitPickupSec, stopping);
                 if (!ready) {
                     System.out.println("[Main] Call was not answered within " + waitPickupSec + "s; exiting cleanly");
-                    if (finalPidFile != null) deleteFile(finalPidFile);
-                    deleteFile(finalStopFile);
+                    cleanupRunFiles(finalPidFile, finalStopFile, finalLockDir);
                     System.exit(0);
                     return;
                 }
@@ -177,11 +198,12 @@ public final class Main {
                 mode = FakeContext.isCommunicationMode(amMode) ? "voip" : "voice_call";
             }
 
+            AudioEncoder.Format encFormat = AudioEncoder.Format.parse(formatArg);
             File outFile = new File(outPath);
-            AudioEncoder encoder = new AudioEncoder(outFile, dropSilent);
+            AudioEncoder encoder = new AudioEncoder(outFile, dropSilent, encFormat);
             encRef[0] = encoder;
 
-            System.out.println("[Main] Starting mode=" + mode + " uid=" + Process.myUid()
+            System.out.println("[Main] Starting mode=" + mode + " format=" + encFormat + " uid=" + Process.myUid()
                     + " pkg=" + ctx.getOpPackageName() + " out=" + outFile.getAbsolutePath());
 
             if ("voice_call".equals(mode)) {
@@ -198,22 +220,20 @@ public final class Main {
             } else {
                 System.err.println("Unknown mode: " + mode);
                 encoder.close();
-                if (finalPidFile != null) deleteFile(finalPidFile);
-                deleteFile(finalStopFile);
+                cleanupRunFiles(finalPidFile, finalStopFile, finalLockDir);
                 System.exit(2);
                 return;
             }
 
             encoder.close();
-            if (finalPidFile != null) deleteFile(finalPidFile);
-            deleteFile(finalStopFile);
+            cleanupRunFiles(finalPidFile, finalStopFile, finalLockDir);
             System.out.println("[Main] Finished cleanly, duration=" + encoder.getDurationSeconds()
                     + "s peak=" + encoder.getMaxSampleAbs());
+            System.exit(0);
         } catch (Throwable t) {
             t.printStackTrace(System.err);
             if (encRef[0] != null) encRef[0].close();
-            if (finalPidFile != null) deleteFile(finalPidFile);
-            deleteFile(finalStopFile);
+            cleanupRunFiles(finalPidFile, finalStopFile, finalLockDir);
             System.exit(1);
         }
     }
@@ -316,6 +336,12 @@ public final class Main {
         }
     }
 
+    private static void cleanupRunFiles(String pidFile, String stopFile, String lockDir) {
+        if (pidFile != null) deleteFile(pidFile);
+        deleteFile(stopFile);
+        if (lockDir != null) deleteFile(lockDir);
+    }
+
     private static void deleteFile(String path) {
         try {
             new File(path).delete();
@@ -326,7 +352,10 @@ public final class Main {
     private static void printUsage() {
         System.out.println("Usage: app_process /sdcard/Tasker/CallRec/engine com.sohan.callrec.Main [options]");
         System.out.println("  --mode check|voice_call|voip|auto|stop");
-        System.out.println("  --out <path.m4a>");
+        System.out.println("  --out <path>");
+        System.out.println("  --format m4a|aac|ogg|opus|wav     (default: m4a)");
+        System.out.println("  --managed-only                    (skip voice_call if Telecom isInManagedCall=false)");
+        System.out.println("  --lockdir <path>                  (lock directory removed on exit)");
         System.out.println("  --pkg <comma,separated,packages>  (optional VoIP package filter)");
         System.out.println("  --wait-pickup <seconds>           (wait for VoIP call pickup before recording)");
         System.out.println("  --auto-stop                       (auto-stop VoIP recording 2s after call ends)");

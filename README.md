@@ -7,7 +7,7 @@ Headless Android `app_process` audio capture engine + direct Tasker project for 
 - **Standalone-app ready:** The compiled `callrec-engine.jar` can later be embedded in your standalone Android app and run via either Root (`su`) or ADB Wi-Fi / Shizuku (`com.android.shell`).
 
 ## Recordings Output
-Saved as stereo AAC-LC (`.m4a`, 48 kHz, 96 kbps) automatically sorted by app folder under `/sdcard/Recordings/CallRec/`:
+Saved by default as stereo AAC-LC (`.m4a`, 48 kHz, 96 kbps) — or configurable via `%audio` in Tasker (`m4a`, `aac`, `ogg`/`opus`, `wav`) — automatically sorted by app folder under `/sdcard/Recordings/CallRec/`:
 - Regular cellular calls: `/sdcard/Recordings/CallRec/PhoneCalls/Call_YYYYMMDD_HHMMSS_<Caller>.m4a`
 - WhatsApp: `/sdcard/Recordings/CallRec/WhatsApp/WhatsApp_YYYYMMDD_HHMMSS_<Caller>.m4a`
 - WhatsApp Business: `/sdcard/Recordings/CallRec/WhatsAppBusiness/WhatsAppBusiness_YYYYMMDD_HHMMSS_<Caller>.m4a`

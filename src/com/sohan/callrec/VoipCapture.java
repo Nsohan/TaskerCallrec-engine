@@ -441,6 +441,7 @@ public final class VoipCapture {
             this.record = record;
             this.ring = new short[SAMPLE_RATE * channels * 2];
             this.thread = new Thread(this, "callrec-pump-" + name);
+            this.thread.setDaemon(true);
         }
 
         void start() {
