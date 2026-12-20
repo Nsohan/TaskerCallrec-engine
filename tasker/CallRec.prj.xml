@@ -114,14 +114,10 @@ case "$FMT" in
 esac
 EXT="$FMT"
 [ "$FMT" = "opus" ] &amp;&amp; EXT="ogg"
-CNAME_VAL="%CNAME"
-CNUM_VAL="%CNUM"
-case "$CNAME_VAL" in \%*|"" ) CNAME_VAL="";; esac
-case "$CNUM_VAL" in \%*|"" ) CNUM_VAL="";; esac
-WHO=$(printf '%s_%s' "$CNAME_VAL" "$CNUM_VAL" | tr -cd 'A-Za-z0-9_+-' | sed 's/^_*//;s/_*$//' | cut -c1-40)
-[ -z "$WHO" ] &amp;&amp; WHO="Unknown"
 TS=$(date +%Y%m%d_%H%M%S)
-OUT="%path/Call_${TS}_${WHO}.${EXT}"
+START_MS=$(($(date +%s) * 1000))
+OUT="%path/Call_${TS}_Pending.${EXT}"
+printf 'OUT=%s\nDIR=%s\nTS=%s\nEXT=%s\nSTART_MS=%s\n' "$OUT" "%path" "$TS" "$EXT" "$START_MS" &gt; "$ENGINE_DIR/callrec.meta"
 rm -f "$ENGINE_DIR/callrec.stop"
 CLASSPATH="$ENGINE_DIR/callrec-engine.jar" nohup app_process "$ENGINE_DIR" com.sohan.callrec.Main --mode voice_call --managed-only --drop-silent --confirm-end --format "$FMT" --out "$OUT" --pidfile "$ENGINE_DIR/callrec.pid" --stopfile "$ENGINE_DIR/callrec.stop" --lockdir "$ENGINE_DIR/callrec.lock" &gt;"$ENGINE_DIR/callrec.log" 2&gt;&amp;1 &lt;/dev/null &amp;</Str>
 			<Int sr="arg1" val="10"/>
@@ -231,6 +227,7 @@ CLASSPATH="$ENGINE_DIR/callrec-engine.jar" nohup app_process "$ENGINE_DIR" com.s
 			<code>123</code>
 			<se>false</se>
 			<Str sr="arg0" ve="3">ENGINE_DIR="/sdcard/Tasker/CallRec/engine"
+META="$ENGINE_DIR/callrec.meta"
 touch "$ENGINE_DIR/callrec.stop"
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
   [ ! -f "$ENGINE_DIR/callrec.pid" ] &amp;&amp; break
@@ -245,8 +242,42 @@ if [ -f "$ENGINE_DIR/callrec.pid" ]; then
   [ -n "$PID" ] &amp;&amp; kill -9 "$PID" 2&gt;/dev/null
   rm -f "$ENGINE_DIR/callrec.pid" "$ENGINE_DIR/callrec.stop"
   rmdir "$ENGINE_DIR/callrec.lock" 2&gt;/dev/null
+fi
+if [ -f "$META" ]; then
+  OUT=$(sed -n 's/^OUT=//p' "$META" | head -n 1)
+  DIR=$(sed -n 's/^DIR=//p' "$META" | head -n 1)
+  TS=$(sed -n 's/^TS=//p' "$META" | head -n 1)
+  EXT=$(sed -n 's/^EXT=//p' "$META" | head -n 1)
+  START_MS=$(sed -n 's/^START_MS=//p' "$META" | head -n 1)
+  if [ -n "$OUT" ] &amp;&amp; [ -f "$OUT" ] &amp;&amp; [ -n "$DIR" ] &amp;&amp; [ -n "$TS" ] &amp;&amp; [ -n "$EXT" ]; then
+    MIN_MS=0
+    case "$START_MS" in
+      ''|*[!0-9]*) MIN_MS=0 ;;
+      *) MIN_MS=$((START_MS - 15000)) ;;
+    esac
+    ROW=""
+    for try in 1 2 3 4 5 6; do
+      ROW=$(content query --uri content://call_log/calls --projection name:number:date --where "date &gt;= ${MIN_MS}" --sort "date DESC" 2&gt;/dev/null | grep -m1 '^Row: ')
+      [ -n "$ROW" ] &amp;&amp; break
+      sleep 0.5
+    done
+    CNAME=$(printf '%s' "$ROW" | sed -n 's/^Row: [0-9][0-9]* name=\(.*\), number=.*$/\1/p')
+    CNUM=$(printf '%s' "$ROW" | sed -n 's/.*, number=\(.*\), date=[0-9][0-9]*$/\1/p')
+    [ "$CNAME" = "NULL" ] &amp;&amp; CNAME=""
+    [ "$CNUM" = "NULL" ] &amp;&amp; CNUM=""
+    WHO=$(printf '%s_%s' "$CNAME" "$CNUM" | tr -cd 'A-Za-z0-9_+-' | sed 's/^_*//;s/_*$//' | cut -c1-40)
+    [ -z "$WHO" ] &amp;&amp; WHO="Unknown"
+    NEW_OUT="${DIR}/Call_${TS}_${WHO}.${EXT}"
+    if [ "$NEW_OUT" != "$OUT" ]; then
+      if [ -e "$NEW_OUT" ]; then
+        NEW_OUT="${DIR}/Call_${TS}_${WHO}_$$.${EXT}"
+      fi
+      mv "$OUT" "$NEW_OUT" 2&gt;/dev/null
+    fi
+  fi
+  rm -f "$META"
 fi</Str>
-			<Int sr="arg1" val="10"/>
+			<Int sr="arg1" val="15"/>
 			<Int sr="arg2" val="1"/>
 			<Str sr="arg3" ve="3"/>
 			<Str sr="arg4" ve="3"/>
